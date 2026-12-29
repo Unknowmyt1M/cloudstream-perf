@@ -4,7 +4,7 @@ set -euo pipefail
 mkdir -p emulator-results
 APK=$(ls apk/*.apk | head -n 1)
 echo "Installing $APK..."
-adb install -r "$APK"
+adb install -g -r "$APK"
 
 PKG="com.lagradost.cloudstream3.prerelease.debug"
 ACT="com.lagradost.cloudstream3.ui.account.AccountSelectActivity2"
