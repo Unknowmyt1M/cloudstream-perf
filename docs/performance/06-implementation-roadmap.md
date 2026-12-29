@@ -11,14 +11,19 @@
 ## Tier 1 — Critical, Zero-Risk / High-ROI Wins
 
 ### PERF-001: Remove Forced `System.gc()` in `DataStore.Editor.apply()`
-- **Problem & Root Cause:** `DataStore.kt:85` invokes `System.gc()` on every bulk preference commit, causing stop-the-world GC pauses (`MEM-01`, `RC-1`).
+- **Status:** Implemented — Pending build/unit-test & on-device validation
+- **Problem & Root Cause:** `DataStore.kt:85` invokes `System.gc()` on every bulk preference commit, causing stop-the-world GC pauses (`MEM-01`, `RC-1`). Call sites: `ResultViewModel2.kt:1587` and `BackupUtils.kt:313`.
 - **Affected Files:** `app/src/main/java/com/lagradost/cloudstream3/utils/DataStore.kt`
 - **Proposed Solution:** Remove the `System.gc()` call; keep `editor.apply()`.
-- **Implementation Details:** Delete line 85.
+- **Implementation Details:** Deleted `System.gc()` from `com.lagradost.cloudstream3.utils.Editor.apply()`. Preserved `editor.apply()`, serialization behavior, and all public APIs. Confirmed zero remaining `System.gc()` calls across `app/src/`, `library/src/`, and `shared/src/`.
 - **Risks:** None; ART manages heap collection automatically.
-- **Tests:** Existing unit tests + manual bulk preference save/bookmark update.
+- **Tests:**
+  - *Existing tests inspected:* No unit or instrumented tests exist for `DataStore` or `Editor` under `app/src/test` or `app/src/androidTest`.
+  - *Executed:* Static verification (`grep` for remaining `System.gc()` calls returned none; `git diff` confirms single-line removal).
+  - *Not executable:* Android Gradle build and unit tests (`./gradlew :app:testStableDebugUnitTest`) are blocked because `ANDROID_HOME` / `ANDROID_SDK_ROOT` and `local.properties` are missing (no `platforms;android-37` or `build-tools`), and only JDK `24` is installed while `gradle/libs.versions.toml` targets `jdkToolchain = "17"`.
 - **Benchmark Acceptance Criteria:** Elimination of explicit `Explicit concurrent copying GC` / `System.gc()` events in logcat/traces during preference saves.
-- **Actual Results:** *Pending (Phase 7)*
+- **Actual Results:** Code change applied (`+0 / -1` line in `DataStore.kt`). No benchmark or runtime improvements claimed yet — awaiting SDK/JDK 17 setup and verification on Redmi 6A.
+- **Remaining Device Validation:** Build APK, install on Redmi 6A (API 28), verify bookmark/watch-state updates (`ResultViewModel2`) and backup restore (`BackupUtils`), and confirm absence of explicit GC pauses in logcat during bulk writes.
 - **Rollback Strategy:** Revert single-line commit.
 
 ### PERF-002: Enable Coil Strong Memory Cache & Reuse Shared `OkHttpClient`
