@@ -11,7 +11,7 @@
 ## Tier 1 — Critical, Zero-Risk / High-ROI Wins
 
 ### PERF-001: Remove Forced `System.gc()` in `DataStore.Editor.apply()`
-- **Status:** Implemented — Pending build/unit-test & on-device validation
+- **Status:** Implemented & CI-Verified — Pending optional on-device Redmi 6A validation
 - **Problem & Root Cause:** `DataStore.kt:85` invokes `System.gc()` on every bulk preference commit, causing stop-the-world GC pauses (`MEM-01`, `RC-1`). Call sites: `ResultViewModel2.kt:1587` and `BackupUtils.kt:313`.
 - **Affected Files:** `app/src/main/java/com/lagradost/cloudstream3/utils/DataStore.kt`
 - **Proposed Solution:** Remove the `System.gc()` call; keep `editor.apply()`.
@@ -19,11 +19,15 @@
 - **Risks:** None; ART manages heap collection automatically.
 - **Tests:**
   - *Existing tests inspected:* No unit or instrumented tests exist for `DataStore` or `Editor` under `app/src/test` or `app/src/androidTest`.
-  - *Executed:* Static verification (`grep` for remaining `System.gc()` calls returned none; `git diff` confirms single-line removal).
-  - *Not executable:* Android Gradle build and unit tests (`./gradlew :app:testStableDebugUnitTest`) are blocked because `ANDROID_HOME` / `ANDROID_SDK_ROOT` and `local.properties` are missing (no `platforms;android-37` or `build-tools`), and only JDK `24` is installed while `gradle/libs.versions.toml` targets `jdkToolchain = "17"`.
+  - *Executed locally:* Static verification (`grep` for remaining `System.gc()` calls returned none; `git diff` confirms single-line removal).
+  - *Executed on GitHub Actions:* Run [`52560635523`](https://github.com/Unknowmyt1M/cloudstream-perf/actions/runs/52560635523) (`perf-ci.yml`, commit `5330477`) — **PASSED** in 7m47s:
+    - `library:checkKotlinAbi` ✓
+    - `:app:testPrereleaseDebugUnitTest :library:jvmTest` ✓
+    - `:app:assemblePrereleaseDebug` ✓ (artifact `cloudstream-perf-debug-apk` uploaded)
+  - *Local blocker note:* Local Gradle builds remain blocked by missing `ANDROID_HOME`/`local.properties` and JDK 17 (host has JDK 24); CI is now used to build and test.
 - **Benchmark Acceptance Criteria:** Elimination of explicit `Explicit concurrent copying GC` / `System.gc()` events in logcat/traces during preference saves.
-- **Actual Results:** Code change applied (`+0 / -1` line in `DataStore.kt`). No benchmark or runtime improvements claimed yet — awaiting SDK/JDK 17 setup and verification on Redmi 6A.
-- **Remaining Device Validation:** Build APK, install on Redmi 6A (API 28), verify bookmark/watch-state updates (`ResultViewModel2`) and backup restore (`BackupUtils`), and confirm absence of explicit GC pauses in logcat during bulk writes.
+- **Actual Results:** `PERF-001` compiles cleanly, preserves `library` ABI, passes all existing JVM/unit tests, and builds `prereleaseDebug` APK on CI. No benchmark numbers claimed yet.
+- **Remaining Device Validation:** Download `cloudstream-perf-debug-apk` artifact to connected Redmi 6A (API 28) if desired, verify bookmark/watch-state updates (`ResultViewModel2`) and backup restore (`BackupUtils`), and inspect logcat for explicit GC pauses.
 - **Rollback Strategy:** Revert single-line commit.
 
 ### PERF-002: Enable Coil Strong Memory Cache & Reuse Shared `OkHttpClient`
